@@ -18,7 +18,7 @@ on:
         options: [iso, img, both]
       version:
         description: Version label
-        default: "5.0"
+        default: "5.1"
   release:
     types: [published]
 
@@ -33,6 +33,9 @@ jobs:
       editions: ${{ steps.pick.outputs.editions }}
       formats: ${{ steps.pick.outputs.formats }}
     steps:
+      - uses: actions/checkout@v6
+      - name: Run static checks
+        run: bash tools/ci-static-checks.sh
       - id: pick
         run: |
           ed="${{ github.event.inputs.edition || 'both' }}"
@@ -55,11 +58,16 @@ jobs:
         format: ${{ fromJson(needs.prep.outputs.formats) }}
     steps:
       - uses: actions/checkout@v6
-      - name: Work out the version (tag name without the leading v, or the input, or 4.0)
+      - name: Work out and validate the version
+        env:
+          VERSION_INPUT: ${{ github.event.inputs.version }}
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          VER="${{ github.event.inputs.version }}"
-          if [ -z "$VER" ] && [ "$GITHUB_REF_TYPE" = "tag" ]; then VER="${GITHUB_REF_NAME#v}"; fi
-          echo "VERSION=${VER:-5.0}" >> "$GITHUB_ENV"
+          VER="$VERSION_INPUT"
+          if [ -z "$VER" ] && [ "$GITHUB_REF_TYPE" = "tag" ]; then VER="${RELEASE_TAG#v}"; fi
+          VER="${VER:-5.1}"
+          [[ "$VER" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "Invalid version: $VER" >&2; exit 1; }
+          echo "VERSION=$VER" >> "$GITHUB_ENV"
       - name: Set up ARM emulation
         uses: docker/setup-qemu-action@v3
         with:

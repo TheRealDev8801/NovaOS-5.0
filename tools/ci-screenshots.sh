@@ -45,6 +45,8 @@ typetext() {  # lowercase letters, digits, space and Enter only
 }
 wait_until() { while (( SECONDS < $1 )); do kill -0 "$QPID" 2>/dev/null || return 1; sleep 3; done; }
 
+sleep 3
+shot boot-animation
 SECONDS=0
 for t in 45 90 135 180 225; do
   wait_until "$t" || { echo "QEMU stopped early"; break; }

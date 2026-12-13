@@ -8,8 +8,9 @@ set -euo pipefail
 echo "== NovaOS ARM build script r9 (img + iso, EFI boot image sized to fit) =="
 
 ED="${1:?usage: build-arm-image.sh <desktop|server> [version]}"
-VER="${2:-5.0}"
+VER="${2:-5.1}"
 FORMAT="${3:-img}"
+[[ "$VER" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "invalid version: use numeric components such as 5.1 or 5.1.1" >&2; exit 1; }
 case "$FORMAT" in img|iso) ;; *) echo "format must be img or iso" >&2; exit 1 ;; esac
 ISOLABEL="NOVAOS_${VER//./_}_ARM"
 case "$ED" in
@@ -93,8 +94,20 @@ echo "Not available on ARM, skipped: $(comm -23 /root/want.txt /root/all.txt | t
 xargs -a /root/ok.txt pacman $PMF -S --needed --noconfirm grub efibootmgr
 ln -sf /usr/share/zoneinfo/UTC /etc/localtime
 useradd -m -G wheel -s /bin/bash nova
-printf 'nova:nova\nroot:nova\n' | chpasswd
+printf 'nova:nova\n' | chpasswd
+passwd --lock root
+chage --lastday 0 nova
 echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel; chmod 440 /etc/sudoers.d/10-wheel
+mkdir -p /etc/ssh/sshd_config.d
+cat > /etc/ssh/sshd_config.d/50-nova-defaults.conf <<'SSHD'
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+SSHD
+if ! grep -Eq '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf' /etc/ssh/sshd_config; then
+  sed -i '1i Include /etc/ssh/sshd_config.d/*.conf' /etc/ssh/sshd_config
+fi
+sshd -t
 echo nova > /etc/hostname
 if pacman -Q plymouth >/dev/null 2>&1; then
   plymouth-set-default-theme nova || true

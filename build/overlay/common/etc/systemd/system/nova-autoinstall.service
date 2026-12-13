@@ -1,6 +1,5 @@
 [Unit]
-Description=NovaOS unattended install (only with the nova.autoinstall credential or kernel parameter)
-ConditionKernelCommandLine=|nova.autoinstall
+Description=NovaOS unattended install (only with the nova.autoinstall systemd credential)
 ConditionCredential=|nova.autoinstall
 After=network-online.target pacman-init.service
 Wants=network-online.target

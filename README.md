@@ -1,14 +1,20 @@
-# NovaOS 5.0: the new generation
+# NovaOS 5.1: the new generation
 
-**A fast, good-looking Linux distribution built on Arch Linux, with a Hyprland desktop, a graphical login, its own settings app, snapshot-based safety and three editions (x86_64 and ARM64).**
+**A fast, good-looking Linux distribution built on Arch Linux, with a polished Wayland desktop, graphical login, its own settings app, snapshot-based safety and three editions (x86_64 and experimental ARM64).**
 
-Website: Soon!!· Status: **5.0 pre-release**
+Website: Soon · Status: **5.1 pre-release**
 
-> **Heads-up:** NovaOS 5.0 is experimental. The ISOs build and boot in CI, but the installer, the Hyprland session and the ARM64 files are not yet confirmed on real hardware. Try it in a virtual machine first.
+> **Heads-up:** NovaOS 5.1 is experimental. Test it in a virtual machine first, back up important data, and do not install it on a machine that holds data you cannot afford to lose.
 
 ---
 
-## What is new in 5.0
+## What is new in 5.1
+
+- **Safer installer:** validates install inputs, requires an exact disk confirmation in unattended mode, avoids shell-evaluating its config, locks the root account, and keeps LUKS protected by a boot-time passphrase.
+- **Safer updates:** `nova update` creates a Snapper pre-upgrade snapshot when Snapper is configured.
+- **Desktop polish:** smoother Hyprland effects, touchpad workspace gestures, persistent icon workspaces, and a consistent launcher, lock screen, dock and notification theme.
+- **New boot sequence:** layered counter-rotating light rings, a NovaOS wordmark, and a progress indicator on a deep aurora-inspired backdrop.
+- **Release safeguards:** build versions are validated before they are used in release paths or metadata.
 
 - **Graphical login screen** (greetd + ReGreet) with the NovaOS aurora wallpaper and dark theme, listing the NovaOS and NovaOS Lite sessions.
 - **NovaOS Settings** (`Super` + `,`): overview, wallpaper, network, Bluetooth, sound, brightness, keyboard layout, updates, snapshots and system health.
@@ -29,9 +35,9 @@ Website: Soon!!· Status: **5.0 pre-release**
 ## Quick start
 
 1. Download an ISO from [Releases](../../releases) and check it: `sha256sum -c <file>.sha256`
-2. Boot it in QEMU: `tools/run-qemu.sh x86 novaos-desktop-5.0-x86_64.iso`
+2. Boot it in QEMU: `tools/run-qemu.sh x86 novaos-desktop-5.1-x86_64.iso`
 3. To install, open a terminal in the live system and run `sudo nova-install`. **It erases the disk you choose.**
-4. ARM64: `xz -d novaos-server-5.0-aarch64.img.xz`, then `tools/run-qemu.sh arm novaos-server-5.0-aarch64.img serial` (login `nova` / `nova`).
+4. ARM64: `xz -d novaos-server-5.1-aarch64.img.xz`, then `tools/run-qemu.sh arm novaos-server-5.1-aarch64.img serial` (experimental test image; change the one-time console password at first login; password-based SSH is disabled).
 
 Build it yourself on GitHub: Actions → *Build NovaOS ISO* → Run workflow, or publish a release and everything builds by itself.
 

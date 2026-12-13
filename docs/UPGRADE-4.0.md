@@ -1,5 +1,7 @@
 # NovaOS 4.0 upgrade bundle
 
+> Historical implementation notes. For current 5.1 behavior and install guidance, see [UPGRADE-5.1.md](UPGRADE-5.1.md).
+
 Drop this folder's contents into the root of the NovaOS repo (`build/`, `.github/`, `docs/`).
 It sits next to your existing `releng/`, `packages/`, `branding/` and `website/` folders and does not touch them.
 

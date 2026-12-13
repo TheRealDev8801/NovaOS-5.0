@@ -1,16 +1,53 @@
-* { font-family: "Inter", "Symbols Nerd Font Mono", "JetBrains Mono", sans-serif; font-size: 14px; border: none; min-height: 0; }
-window#waybar { background: transparent; color: #e2f6ff; }
-#custom-nova, #workspaces, #window, #taskbar, #clock, #pulseaudio, #network, #cpu, #memory, #battery, #tray {
-  background: rgba(5, 14, 34, 0.80); border: 1px solid rgba(0, 229, 255, 0.30); border-radius: 16px; padding: 0 16px; margin: 0 3px;
+* {
+  font-family: "Inter", "Symbols Nerd Font Mono", "JetBrains Mono", sans-serif;
+  font-size: 13px;
+  border: none;
+  min-height: 0;
 }
-#custom-nova { background-image: linear-gradient(90deg, #00e5ff, #4d8dff); color: #031020; font-weight: 700; border: none; }
-#workspaces { padding: 0 6px; }
-#workspaces button { padding: 0 9px; margin: 4px 2px; color: #6f93b0; background: transparent; border-radius: 12px; }
-#workspaces button.active { background: rgba(0, 229, 255, 0.20); color: #00e5ff; }
-#taskbar { padding: 0 6px; }
-#taskbar button { padding: 0 10px; margin: 4px 2px; color: #cfe9f7; background: transparent; border-radius: 12px; }
-#taskbar button.active { background: rgba(0, 229, 255, 0.22); color: #ffffff; }
-#clock { color: #00e5ff; font-weight: 600; }
+
+window#waybar { background: transparent; color: #e2f6ff; }
+
+#custom-nova, #workspaces, #window, #taskbar, #clock, #pulseaudio,
+#network, #cpu, #memory, #battery, #tray {
+  background: rgba(5, 14, 34, 0.88);
+  border: 1px solid rgba(91, 156, 207, 0.24);
+  border-radius: 14px;
+  padding: 0 14px;
+  margin: 0 3px;
+}
+
+#custom-nova {
+  background-image: linear-gradient(110deg, #00d9f5, #528dff);
+  color: #031020;
+  font-weight: 700;
+  border: none;
+}
+
+#workspaces { padding: 0 5px; }
+#workspaces button {
+  min-width: 28px;
+  padding: 0 7px;
+  margin: 4px 2px;
+  color: #829db5;
+  background: transparent;
+  border-radius: 10px;
+}
+#workspaces button:hover { background: rgba(0, 229, 255, 0.12); color: #e2f6ff; }
+#workspaces button.active {
+  background: rgba(0, 229, 255, 0.18);
+  color: #43eaff;
+}
+
+#window { color: #a9c5d8; }
+#clock { color: #43eaff; font-weight: 600; }
+#pulseaudio.muted, #network.disconnected { color: #829db5; }
 #battery.warning { color: #ffd166; }
-#battery.critical { color: #ff5c5c; }
-tooltip { background: rgba(5, 14, 34, 0.96); border: 1px solid #00e5ff; border-radius: 10px; }
+#battery.critical { color: #ff6b78; }
+
+tooltip {
+  background: rgba(5, 14, 34, 0.97);
+  color: #e2f6ff;
+  border: 1px solid rgba(0, 229, 255, 0.55);
+  border-radius: 12px;
+  padding: 8px 10px;
+}

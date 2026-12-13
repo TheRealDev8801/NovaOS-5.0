@@ -2,34 +2,68 @@
 # nova-install — experimental NovaOS installer (UEFI only).
 # !!! It ERASES the disk you choose. Test it in a virtual machine first. !!!
 set -euo pipefail
+umask 077
 
 PKGDIR=/usr/local/share/nova/packages
 die() { echo "error: $*" >&2; exit 1; }
 ask() { local p="$1" d="${2:-}" v; read -rp "$p${d:+ [$d]}: " v; echo "${v:-$d}"; }
 
-# Unattended mode: put the answers in /etc/nova-install.conf (or $NOVA_INSTALL_CONF) as VAR=value lines:
-#   AUTO=1 DISK EDITION HOST NEWUSER PASS TZ_ LOCALE KEYMAP ENC LUKSPW EXTRA_CMDLINE
-# Any answer that is already set is not asked again.
+# Unattended mode accepts plain KEY=value lines in a root-owned, mode-600 config file.
+# AUTO=1 requires CONFIRM_DISK to exactly match DISK.
 CONF="${NOVA_INSTALL_CONF:-/etc/nova-install.conf}"
-# shellcheck disable=SC1090
-[[ -f "$CONF" ]] && source "$CONF"
 AUTO="${AUTO:-0}"
+DISK="${DISK:-}"
+EDITION="${EDITION:-}"
+HOST="${HOST:-}"
+NEWUSER="${NEWUSER:-}"
+PASS="${PASS:-}"
+TZ_="${TZ_:-}"
+LOCALE="${LOCALE:-}"
+KEYMAP="${KEYMAP:-}"
+ENC="${ENC:-}"
+LUKSPW="${LUKSPW:-}"
 EXTRA_CMDLINE="${EXTRA_CMDLINE:-}"
+CONFIRM_DISK="${CONFIRM_DISK:-}"
+
+if [[ -e "$CONF" ]]; then
+  [[ -f "$CONF" && ! -L "$CONF" ]] || die "$CONF must be a regular file, not a symlink"
+  [[ "$(stat -c '%u' "$CONF")" == 0 ]] || die "$CONF must be owned by root"
+  MODE="$(stat -c '%a' "$CONF")"
+  [[ "$MODE" =~ ^[0-7]{3,4}$ ]] && (( (8#$MODE & 077) == 0 )) || die "$CONF must not be accessible by group or other users"
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+    [[ "$line" =~ ^([A-Z_]+)=(.*)$ ]] || die "invalid line in $CONF"
+    key="${BASH_REMATCH[1]}"
+    value="${BASH_REMATCH[2]}"
+    case "$key" in
+      AUTO|DISK|EDITION|HOST|NEWUSER|PASS|TZ_|LOCALE|KEYMAP|ENC|LUKSPW|EXTRA_CMDLINE|CONFIRM_DISK)
+        printf -v "$key" '%s' "$value"
+        ;;
+      *) die "unknown setting '$key' in $CONF" ;;
+    esac
+  done < "$CONF"
+fi
 
 [[ $EUID -eq 0 ]] || die "run as root"
 [[ -d /sys/firmware/efi ]] || die "UEFI boot required"
 command -v pacstrap >/dev/null || die "pacstrap not found (run this from the NovaOS ISO)"
 [[ -d $PKGDIR ]] || die "package lists missing in $PKGDIR"
+for cmd in sgdisk partprobe mkfs.fat mkfs.btrfs mount genfstab arch-chroot; do
+  command -v "$cmd" >/dev/null || die "required installer tool not found: $cmd"
+done
+[[ "$AUTO" == 0 || "$AUTO" == 1 ]] || die "AUTO must be 0 or 1"
 
 echo "== NovaOS installer =="
 lsblk -dpno NAME,SIZE,MODEL | grep -Ev 'loop|sr[0-9]' || true
 DISK="${DISK:-$(ask "Install to disk (e.g. /dev/nvme0n1)")}"
 [[ -b $DISK ]] || die "$DISK is not a block device"
+[[ "$(lsblk -dnro TYPE "$DISK")" == disk ]] || die "$DISK must be a whole disk, not a partition"
 EDITION="${EDITION:-$(ask "Edition (desktop/gaming/server)" desktop)}"
-[[ -f $PKGDIR/install/$EDITION.txt ]] || die "unknown edition: $EDITION"
+case "$EDITION" in desktop|gaming|server) ;; *) die "unknown edition: $EDITION" ;; esac
 HOST="${HOST:-$(ask "Hostname" nova)}"
 NEWUSER="${NEWUSER:-$(ask "Username" nova)}"
-if [[ -z "${PASS:-}" ]]; then read -rsp "Password for $NEWUSER (also used for root): " PASS; echo; fi
+if [[ -z "${PASS:-}" ]]; then read -rsp "Password for $NEWUSER: " PASS; echo; fi
 TZ_="${TZ_:-$(ask "Timezone" UTC)}"
 LOCALE="${LOCALE:-$(ask "Locale" en_US.UTF-8)}"
 KEYMAP="${KEYMAP:-$(ask "Keyboard layout (us, fr, de, uk, es, it, be, ch...)" us)}"
@@ -37,8 +71,23 @@ case "$KEYMAP" in uk) XKB=gb ;; *) XKB="$KEYMAP" ;; esac
 ENC="${ENC:-$(ask "Encrypt the disk with LUKS? (y/n)" n)}"
 LUKSPW="${LUKSPW:-}"
 if [[ $ENC == y && -z "$LUKSPW" ]]; then read -rsp "LUKS passphrase: " LUKSPW; echo; fi
+[[ "$HOST" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]] || die "invalid hostname"
+[[ "$NEWUSER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "invalid username"
+[[ "$TZ_" =~ ^[A-Za-z0-9_+/-]+$ && "$TZ_" != *..* && -f "/usr/share/zoneinfo/$TZ_" ]] || die "invalid timezone"
+[[ "$LOCALE" =~ ^[A-Za-z0-9_.@-]+$ ]] || die "invalid locale"
+grep -Fqx "#$LOCALE UTF-8" /etc/locale.gen || grep -Fqx "$LOCALE UTF-8" /etc/locale.gen || die "locale not available: $LOCALE"
+[[ "$KEYMAP" =~ ^[a-zA-Z0-9_-]+$ ]] || die "invalid keyboard layout"
+[[ "$ENC" == y || "$ENC" == n ]] || die "ENC must be y or n"
+[[ -n "$PASS" ]] || die "user password must not be empty"
+[[ "$EXTRA_CMDLINE" =~ ^[A-Za-z0-9_./=,:-]*(\ [A-Za-z0-9_./=,:-]+)*$ ]] || die "invalid extra kernel command line"
+if [[ "$ENC" == y ]]; then [[ -n "$LUKSPW" ]] || die "LUKS passphrase must not be empty"; fi
+if [[ "$ENC" == y ]]; then command -v cryptsetup >/dev/null || die "cryptsetup not found"; fi
 echo; echo "!!! ALL DATA ON $DISK WILL BE ERASED !!!"
-if [[ "$AUTO" != 1 ]]; then [[ "$(ask "Type the disk path again to confirm")" == "$DISK" ]] || die "aborted"; fi
+if [[ "$AUTO" == 1 ]]; then
+  [[ "$CONFIRM_DISK" == "$DISK" ]] || die "unattended install requires CONFIRM_DISK to exactly match DISK"
+else
+  [[ "$(ask "Type the disk path again to confirm")" == "$DISK" ]] || die "aborted"
+fi
 
 part() { if [[ $DISK == *nvme* || $DISK == *mmcblk* ]]; then echo "${DISK}p$1"; else echo "${DISK}$1"; fi; }
 
@@ -69,15 +118,14 @@ mount -o "$OPTS,subvol=@snapshots" "$TARGET" /mnt/.snapshots
 mount "$ESP" /mnt/efi
 
 echo "== Installing packages (this takes a while) =="
-UCODE=""
-grep -q GenuineIntel /proc/cpuinfo && UCODE="intel-ucode"
-grep -q AuthenticAMD /proc/cpuinfo && UCODE="$UCODE amd-ucode"
+UCODE=()
+grep -q GenuineIntel /proc/cpuinfo && UCODE+=(intel-ucode)
+grep -q AuthenticAMD /proc/cpuinfo && UCODE+=(amd-ucode)
 LISTS=("$PKGDIR/install/base.txt")
 [[ $EDITION == gaming ]] && LISTS+=("$PKGDIR/install/desktop.txt")
 LISTS+=("$PKGDIR/install/$EDITION.txt")
 mapfile -t PK < <(grep -hv -e '^\s*#' -e '^\s*$' "${LISTS[@]}" | sort -u)
-# shellcheck disable=SC2086
-pacstrap -K /mnt "${PK[@]}" $UCODE
+pacstrap -K /mnt "${PK[@]}" "${UCODE[@]}"
 genfstab -U /mnt >> /mnt/etc/fstab
 
 echo "== NovaOS identity, theme and tools =="
@@ -92,35 +140,35 @@ mkdir -p /mnt/usr/share/plymouth/themes; cp -a /usr/share/plymouth/themes/nova /
 cp -a /etc/skel/. /mnt/etc/skel/
 echo "$EDITION" > /mnt/etc/nova-edition
 
-printf '%s:%s\n%s:%s\n' "$NEWUSER" "$PASS" root "$PASS" > /mnt/root/.pw
+printf '%s:%s\n' "$NEWUSER" "$PASS" > /mnt/root/.pw
+chmod 600 /mnt/root/.pw
 CRYPTUUID=""
 if [[ $ENC == y ]]; then
   CRYPTUUID=$(blkid -s UUID -o value "$ROOTP")
-  dd bs=512 count=4 if=/dev/urandom of=/mnt/crypto_keyfile.bin status=none; chmod 000 /mnt/crypto_keyfile.bin
-  printf %s "$LUKSPW" | cryptsetup luksAddKey "$ROOTP" /mnt/crypto_keyfile.bin -
 fi
 
-cat > /mnt/root/nova-post.sh <<POST
-set -e
-ln -sf /usr/share/zoneinfo/$TZ_ /etc/localtime; hwclock --systohc
-sed -i 's/^#$LOCALE/$LOCALE/' /etc/locale.gen; locale-gen; echo "LANG=$LOCALE" > /etc/locale.conf
+cat > /mnt/root/nova-post.sh <<'POST'
+set -euo pipefail
+ln -sf "/usr/share/zoneinfo/$TZ_" /etc/localtime; hwclock --systohc
+sed -i "s/^#$LOCALE UTF-8/$LOCALE UTF-8/" /etc/locale.gen; locale-gen; echo "LANG=$LOCALE" > /etc/locale.conf
 echo "$HOST" > /etc/hostname
-useradd -m -G wheel -s /bin/bash $NEWUSER
+useradd -m -G wheel -s /bin/bash "$NEWUSER"
 echo "KEYMAP=$KEYMAP" > /etc/vconsole.conf
-sed -i "s/^\( *kb_layout = \).*/\1$XKB/" /home/$NEWUSER/.config/hypr/hyprland.conf 2>/dev/null || true
-chpasswd < /root/.pw; rm -f /root/.pw
+sed -i "s/^\( *kb_layout = \).*/\1$XKB/" "/home/$NEWUSER/.config/hypr/hyprland.conf" 2>/dev/null || true
+chpasswd < /root/.pw
+passwd --lock root
+rm -f /root/.pw
 echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel; chmod 440 /etc/sudoers.d/10-wheel
 sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /etc/pacman.conf
 plymouth-set-default-theme nova
 if [[ "$ENC" == "y" ]]; then
   sed -i 's/^HOOKS=.*/HOOKS=(base udev plymouth autodetect modconf kms keyboard keymap consolefont block encrypt filesystems fsck)/' /etc/mkinitcpio.conf
-  sed -i 's|^FILES=.*|FILES=(/crypto_keyfile.bin)|' /etc/mkinitcpio.conf
-  sed -i 's|^GRUB_CMDLINE_LINUX=.*|GRUB_CMDLINE_LINUX="cryptdevice=UUID=$CRYPTUUID:cryptroot cryptkey=rootfs:/crypto_keyfile.bin"|' /etc/default/grub
+  sed -i "s|^GRUB_CMDLINE_LINUX=.*|GRUB_CMDLINE_LINUX=\"cryptdevice=UUID=$CRYPTUUID:cryptroot\"|" /etc/default/grub
   sed -i 's/^#GRUB_ENABLE_CRYPTODISK=y/GRUB_ENABLE_CRYPTODISK=y/' /etc/default/grub
 else
   sed -i 's/^HOOKS=.*/HOOKS=(base udev plymouth autodetect modconf kms keyboard keymap consolefont block filesystems fsck)/' /etc/mkinitcpio.conf
 fi
-sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash $EXTRA_CMDLINE"/' /etc/default/grub
+sed -i "s|^GRUB_CMDLINE_LINUX_DEFAULT=.*|GRUB_CMDLINE_LINUX_DEFAULT=\"quiet splash $EXTRA_CMDLINE\"|" /etc/default/grub
 sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="NovaOS"/' /etc/default/grub
 mkinitcpio -P
 grub-install --target=x86_64-efi --efi-directory=/efi --bootloader-id=NovaOS
@@ -134,7 +182,10 @@ snapper --no-dbus -c root create -d "NovaOS fresh install"
 systemctl enable NetworkManager sshd snapper-timeline.timer snapper-cleanup.timer grub-btrfsd
 if [[ "$EDITION" == "server" ]]; then systemctl enable docker cockpit.socket fail2ban nova-firewall-setup.service; else systemctl enable bluetooth greetd; fi
 POST
-arch-chroot /mnt bash /root/nova-post.sh
+arch-chroot /mnt env \
+  HOST="$HOST" NEWUSER="$NEWUSER" TZ_="$TZ_" LOCALE="$LOCALE" KEYMAP="$KEYMAP" XKB="$XKB" \
+  ENC="$ENC" CRYPTUUID="$CRYPTUUID" EXTRA_CMDLINE="$EXTRA_CMDLINE" EDITION="$EDITION" \
+  bash /root/nova-post.sh
 rm -f /mnt/root/nova-post.sh
 umount -R /mnt
 [[ $ENC == y ]] && cryptsetup close cryptroot || true
