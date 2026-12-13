@@ -5,8 +5,9 @@
 set -euo pipefail
 
 ED="${1:?usage: build-edition.sh <desktop|gaming|server> [version]}"
-VER="${2:-5.0}"
+VER="${2:-5.1}"
 case "$ED" in desktop|gaming|server) ;; *) echo "unknown edition: $ED" >&2; exit 1 ;; esac
+[[ "$VER" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "invalid version: use numeric components such as 5.1 or 5.1.1" >&2; exit 1; }
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$HERE")"

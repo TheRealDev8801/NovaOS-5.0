@@ -1,52 +1,83 @@
-# NovaOS 4.0 boot animation
-Window.SetBackgroundTopColor(0.02, 0.05, 0.12);
-Window.SetBackgroundBottomColor(0.03, 0.10, 0.22);
+# NovaOS aurora boot animation
+Window.SetBackgroundTopColor(0.01, 0.02, 0.08);
+Window.SetBackgroundBottomColor(0.015, 0.05, 0.16);
 
 sw = Window.GetWidth();
 sh = Window.GetHeight();
+center_x = Math.Int(sw / 2);
+center_y = Math.Int(sh * 0.36);
+outer_size = Math.Int(Math.Min(sh * 0.32, sw * 0.42));
+inner_size = Math.Int(outer_size * 0.68);
 
-# Logo (fades in, then gently pulses)
-logo.image  = Image("logo.png");
-logo.sprite = Sprite(logo.image);
-logo.sprite.SetX(sw / 2 - logo.image.GetWidth() / 2);
-logo.sprite.SetY(sh * 0.36 - logo.image.GetHeight() / 2);
-logo.sprite.SetOpacity(0);
+backdrop.image = Image("aurora.jpg").Scale(sw, sh);
+backdrop.sprite = Sprite(backdrop.image);
+backdrop.sprite.SetPosition(0, 0, 0);
+backdrop.sprite.SetOpacity(0.3);
 
-# Spinner ring
-for (i = 0; i < 36; i++)
-  ring[i] = Image("ring-" + i + ".png");
-ring.sprite = Sprite(ring[0]);
-ring.sprite.SetX(sw / 2 - ring[0].GetWidth() / 2);
-ring.sprite.SetY(sh * 0.62 - ring[0].GetHeight() / 2);
-ring.sprite.SetOpacity(0);
+# Two counter-rotating light paths frame the NovaOS mark.
+for (i = 0; i < 36; i++) {
+  outer[i] = Image("ring-" + i + ".png").Scale(outer_size, outer_size);
+  inner[i] = Image("ring-" + ((i + 18) % 36) + ".png").Scale(inner_size, inner_size);
+}
 
-# Progress bar
-bar.bg    = Image("bar-bg.png");
-bar.fill  = Image("bar-fill.png");
-bar.x     = sw / 2 - bar.bg.GetWidth() / 2;
-bar.y     = sh * 0.74;
+outer.sprite = Sprite(outer[0]);
+outer.sprite.SetPosition(center_x - outer_size / 2, center_y - outer_size / 2, 1);
+outer.sprite.SetOpacity(0);
+
+inner.sprite = Sprite(inner[0]);
+inner.sprite.SetPosition(center_x - inner_size / 2, center_y - inner_size / 2, 2);
+inner.sprite.SetOpacity(0);
+
+mark.image = Image.Text("N", 0.88, 0.97, 1.0);
+mark.image = mark.image.Scale(Math.Int(inner_size * 0.36), Math.Int(inner_size * 0.52));
+mark.sprite = Sprite(mark.image);
+mark.sprite.SetPosition(center_x - mark.image.GetWidth() / 2, center_y - mark.image.GetHeight() / 2, 3);
+mark.sprite.SetOpacity(0);
+
+wordmark.image = Image.Text("NOVAOS", 0.9, 0.97, 1.0);
+wordmark.image = wordmark.image.Scale(Math.Int(sw * 0.22), Math.Int(sh * 0.075));
+wordmark.sprite = Sprite(wordmark.image);
+wordmark.sprite.SetPosition(center_x - wordmark.image.GetWidth() / 2, Math.Int(sh * 0.59), 3);
+wordmark.sprite.SetOpacity(0);
+
+tagline.image = Image.Text("A NEW LIGHT IS RISING", 0.16, 0.72, 0.91);
+tagline.image = tagline.image.Scale(Math.Int(sw * 0.18), Math.Int(sh * 0.035));
+tagline.sprite = Sprite(tagline.image);
+tagline.sprite.SetPosition(center_x - tagline.image.GetWidth() / 2, Math.Int(sh * 0.68), 3);
+tagline.sprite.SetOpacity(0);
+
+bar.bg = Image("bar-bg.png");
+bar.fill = Image("bar-fill.png");
+bar.x = center_x - bar.bg.GetWidth() / 2;
+bar.y = Math.Int(sh * 0.78);
 bar.bgsprite = Sprite(bar.bg);
-bar.bgsprite.SetPosition(bar.x, bar.y, 1);
+bar.bgsprite.SetPosition(bar.x, bar.y, 3);
 bar.bgsprite.SetOpacity(0);
 bar.sprite = Sprite();
-bar.sprite.SetPosition(bar.x, bar.y, 2);
+bar.sprite.SetPosition(bar.x, bar.y, 4);
 
 t = 0;
 fun refresh_callback() {
   t++;
-  fade = Math.Min(t / 45, 1);              # ~1s fade-in at 50 fps
-  pulse = 0.88 + 0.12 * Math.Sin(t / 18);  # soft glow pulse
-  logo.sprite.SetOpacity(fade * pulse);
-  ring.sprite.SetOpacity(fade);
-  bar.bgsprite.SetOpacity(fade);
-  ring.sprite.SetImage(ring[Math.Int(t / 2) % 36]);
+  fade = Math.Min(t / 55, 1);
+  breathe = 0.84 + 0.16 * Math.Sin(t / 24);
+  frame = Math.Int(t / 3) % 36;
+
+  outer.sprite.SetImage(outer[frame]);
+  inner.sprite.SetImage(inner[(36 - frame) % 36]);
+  outer.sprite.SetOpacity(fade * breathe * 0.48);
+  inner.sprite.SetOpacity(fade * breathe * 0.82);
+  mark.sprite.SetOpacity(fade);
+  wordmark.sprite.SetOpacity(fade * (0.9 + 0.1 * breathe));
+  tagline.sprite.SetOpacity(fade * 0.82);
+  bar.bgsprite.SetOpacity(fade * 0.7);
 }
 Plymouth.SetRefreshFunction(refresh_callback);
 
 fun progress_callback(duration, progress) {
-  w = Math.Int(bar.fill.GetWidth() * progress);
-  if (w > 0)
-    bar.sprite.SetImage(bar.fill.Scale(w, bar.fill.GetHeight()));
+  width = Math.Int(bar.fill.GetWidth() * progress);
+  if (width > 0)
+    bar.sprite.SetImage(bar.fill.Scale(width, bar.fill.GetHeight()));
 }
 Plymouth.SetBootProgressFunction(progress_callback);
 
@@ -54,12 +85,12 @@ Plymouth.SetBootProgressFunction(progress_callback);
 prompt.sprite = Sprite();
 bullets = Sprite();
 fun display_password_callback(prompt_text, bullet_count) {
-  prompt.sprite.SetImage(Image.Text(prompt_text, 0.8, 0.95, 1.0));
-  prompt.sprite.SetPosition(sw / 2 - prompt.sprite.GetImage().GetWidth() / 2, sh * 0.82, 3);
+  prompt.sprite.SetImage(Image.Text(prompt_text, 0.82, 0.93, 1.0));
+  prompt.sprite.SetPosition(center_x - prompt.sprite.GetImage().GetWidth() / 2, Math.Int(sh * 0.84), 5);
   s = "";
   for (i = 0; i < bullet_count; i++) s += "•";
-  bullets.SetImage(Image.Text(s, 0.0, 0.9, 1.0));
-  bullets.SetPosition(sw / 2 - bullets.GetImage().GetWidth() / 2, sh * 0.87, 3);
+  bullets.SetImage(Image.Text(s, 0.0, 0.88, 1.0));
+  bullets.SetPosition(center_x - bullets.GetImage().GetWidth() / 2, Math.Int(sh * 0.89), 5);
 }
 Plymouth.SetDisplayPasswordFunction(display_password_callback);
 
@@ -69,9 +100,12 @@ fun display_normal_callback() {
 }
 Plymouth.SetDisplayNormalFunction(display_normal_callback);
 
-# Quit: fade out
 fun quit_callback() {
-  logo.sprite.SetOpacity(0);
-  ring.sprite.SetOpacity(0);
+  outer.sprite.SetOpacity(0);
+  inner.sprite.SetOpacity(0);
+  mark.sprite.SetOpacity(0);
+  wordmark.sprite.SetOpacity(0);
+  tagline.sprite.SetOpacity(0);
+  bar.bgsprite.SetOpacity(0);
 }
 Plymouth.SetQuitFunction(quit_callback);

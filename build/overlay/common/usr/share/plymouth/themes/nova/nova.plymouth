@@ -1,6 +1,6 @@
 [Plymouth Theme]
 Name=NovaOS
-Description=NovaOS 4.0 boot animation
+Description=NovaOS aurora boot animation
 ModuleName=script
 
 [script]

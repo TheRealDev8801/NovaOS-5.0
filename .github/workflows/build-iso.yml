@@ -11,7 +11,7 @@ on:
         options: [all, desktop, gaming, server]
       version:
         description: Version label
-        default: "5.0"
+        default: "5.1"
   release:
     types: [published]
 
@@ -26,6 +26,9 @@ jobs:
     outputs:
       editions: ${{ steps.pick.outputs.editions }}
     steps:
+      - uses: actions/checkout@v6
+      - name: Run static checks
+        run: bash tools/ci-static-checks.sh
       - id: pick
         run: |
           ed="${{ github.event.inputs.edition || 'all' }}"
@@ -43,11 +46,16 @@ jobs:
       image: archlinux:latest
       options: --privileged
     steps:
-      - name: Work out the version (tag name without the leading v, or the input, or 4.0)
+      - name: Work out and validate the version
+        env:
+          VERSION_INPUT: ${{ github.event.inputs.version }}
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          VER="${{ github.event.inputs.version }}"
-          if [ -z "$VER" ] && [ "$GITHUB_REF_TYPE" = "tag" ]; then VER="${GITHUB_REF_NAME#v}"; fi
-          echo "VERSION=${VER:-5.0}" >> "$GITHUB_ENV"
+          VER="$VERSION_INPUT"
+          if [ -z "$VER" ] && [ "$GITHUB_REF_TYPE" = "tag" ]; then VER="${RELEASE_TAG#v}"; fi
+          VER="${VER:-5.1}"
+          [[ "$VER" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "Invalid version: $VER" >&2; exit 1; }
+          echo "VERSION=$VER" >> "$GITHUB_ENV"
       - name: Install build tools
         run: pacman -Syu --noconfirm archiso git
       - uses: actions/checkout@v6
@@ -67,11 +75,16 @@ jobs:
       matrix:
         edition: ${{ fromJson(needs.prep.outputs.editions) }}
     steps:
-      - name: Work out the version
+      - name: Work out and validate the version
+        env:
+          VERSION_INPUT: ${{ github.event.inputs.version }}
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          VER="${{ github.event.inputs.version }}"
-          if [ -z "$VER" ] && [ "$GITHUB_REF_TYPE" = "tag" ]; then VER="${GITHUB_REF_NAME#v}"; fi
-          echo "VERSION=${VER:-5.0}" >> "$GITHUB_ENV"
+          VER="$VERSION_INPUT"
+          if [ -z "$VER" ] && [ "$GITHUB_REF_TYPE" = "tag" ]; then VER="${RELEASE_TAG#v}"; fi
+          VER="${VER:-5.1}"
+          [[ "$VER" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "Invalid version: $VER" >&2; exit 1; }
+          echo "VERSION=$VER" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v7
         with:
           name: novaos-${{ matrix.edition }}
@@ -112,12 +125,17 @@ jobs:
           if echo '${{ needs.prep.outputs.editions }}' | grep -q '"${{ matrix.edition }}"'; then echo "run=yes" >> "$GITHUB_OUTPUT"; else echo "run=no" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v6
         if: steps.want.outputs.run == 'yes'
-      - name: Work out the version
+      - name: Work out and validate the version
         if: steps.want.outputs.run == 'yes'
+        env:
+          VERSION_INPUT: ${{ github.event.inputs.version }}
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          VER="${{ github.event.inputs.version }}"
-          if [ -z "$VER" ] && [ "$GITHUB_REF_TYPE" = "tag" ]; then VER="${GITHUB_REF_NAME#v}"; fi
-          echo "VERSION=${VER:-5.0}" >> "$GITHUB_ENV"
+          VER="$VERSION_INPUT"
+          if [ -z "$VER" ] && [ "$GITHUB_REF_TYPE" = "tag" ]; then VER="${RELEASE_TAG#v}"; fi
+          VER="${VER:-5.1}"
+          [[ "$VER" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "Invalid version: $VER" >&2; exit 1; }
+          echo "VERSION=$VER" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v7
         if: steps.want.outputs.run == 'yes'
         with:

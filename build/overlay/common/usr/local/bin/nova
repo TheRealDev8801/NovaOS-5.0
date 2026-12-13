@@ -3,7 +3,11 @@
 # A friendly frontend over pacman (Arch repos + the optional [nova] repo) and snapper.
 set -euo pipefail
 
-NOVA_VERSION="5.0"
+NOVA_VERSION="5.1"
+if grep -qx 'ID=novaos' /etc/os-release 2>/dev/null; then
+  NOVA_VERSION="$(sed -n 's/^VERSION="\([^"]*\)"$/\1/p' /etc/os-release)"
+  NOVA_VERSION="${NOVA_VERSION:-5.1}"
+fi
 cyan() { printf '\033[36m%s\033[0m\n' "$*"; }
 green() { printf '\033[32m%s\033[0m\n' "$*"; }
 red() { printf '\033[31m%s\033[0m\n' "$*" >&2; }
@@ -40,7 +44,16 @@ cmd="${1:-help}"; shift || true
 case "$cmd" in
   install)   need_root "$cmd" "$@"; [[ $# -gt 0 ]] || { red "usage: nova install <pkg...>"; exit 1; }; pacman -S --needed "$@" ;;
   remove)    need_root "$cmd" "$@"; [[ $# -gt 0 ]] || { red "usage: nova remove <pkg...>"; exit 1; }; pacman -Rns "$@" ;;
-  update|upgrade) need_root "$cmd" "$@"; cyan "Updating NovaOS (a snapshot is taken automatically before the upgrade)…"; pacman -Syu ;;
+  update|upgrade)
+    need_root "$cmd" "$@"
+    if have_snapper; then
+      snapper -c root create -c number -d "nova: pre-upgrade snapshot"
+      cyan "Created a pre-upgrade snapshot."
+    else
+      red "Snapper is not configured; upgrading without a rollback snapshot."
+    fi
+    pacman -Syu
+    ;;
   search)    pacman -Ss "$@" ;;
   info)      pacman -Si "$@" 2>/dev/null || pacman -Qi "$@" ;;
   list)      pacman -Q ;;
@@ -50,6 +63,8 @@ case "$cmd" in
   snapshots) need_root "$cmd" "$@"; have_snapper || { red "snapper is not configured on this system"; exit 1; }; snapper -c root list ;;
   rollback)  need_root "$cmd" "$@"; have_snapper || { red "snapper is not configured on this system"; exit 1; }
              if [[ $# -eq 0 ]]; then snapper -c root list; echo; echo "Usage: nova rollback <snapshot number>"; exit 0; fi
+             [[ $# -eq 1 ]] || { red "usage: nova rollback <snapshot number>"; exit 1; }
+             [[ "$1" =~ ^[0-9]+$ ]] || { red "snapshot number must be a positive integer"; exit 1; }
              cyan "Reverting file changes made since snapshot $1…"; snapper -c root undochange "$1"..0
              green "Done. Reboot to be safe. Tip: GRUB also lists snapshots under 'NovaOS snapshots' if grub-btrfs is active." ;;
   drivers)   exec nova-drivers "$@" ;;
@@ -58,9 +73,13 @@ case "$cmd" in
     chk() { if eval "$2" >/dev/null 2>&1; then green "✓ $1"; else red "✗ $1"; ok=1; fi; }
     chk "pacman keyring present"            "test -d /etc/pacman.d/gnupg"
     chk "no failed systemd units"           "test -z \"\$(systemctl --failed --no-legend)\""
-    chk "root filesystem is btrfs"          "findmnt -no FSTYPE / | grep -qx btrfs"
-    chk "snapper configured for /"          "snapper -c root get-config"
-    chk "grub-btrfs daemon enabled"         "systemctl is-enabled grub-btrfsd"
+    ROOT_FS="$(findmnt -no FSTYPE / 2>/dev/null || true)"
+    if [[ "$ROOT_FS" == btrfs ]]; then
+      chk "snapper configured for /"        "snapper -c root get-config"
+      chk "grub-btrfs daemon enabled"       "systemctl is-enabled grub-btrfsd"
+    else
+      cyan "root filesystem is $ROOT_FS; Btrfs snapshots are unavailable"
+    fi
     chk "at least 2 GiB free on /"          "test \$(df --output=avail -k / | tail -1) -gt 2097152"
     chk "network is up"                     "ping -c1 -W2 archlinux.org"
     exit $ok ;;

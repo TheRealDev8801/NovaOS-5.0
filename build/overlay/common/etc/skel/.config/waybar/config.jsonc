@@ -1,7 +1,7 @@
 {
   "layer": "top",
   "position": "top",
-  "height": 40,
+  "height": 44,
   "margin-top": 8,
   "margin-left": 14,
   "margin-right": 14,
@@ -16,12 +16,12 @@
   },
   "clock": {
     "format": "  {:%H:%M}",
-    "format-alt": "  {:%A %d %B %Y}",
-    "tooltip": false
+    "format-alt": "  {:%A, %d %B %Y}",
+    "tooltip-format": "<big>{:%A, %d %B %Y}</big>\n<tt>{calendar}</tt>"
   },
   "pulseaudio": {
     "format": "{icon}  {volume}%",
-    "format-muted": "  muted",
+    "format-muted": "󰖁  muted",
     "format-icons": {
       "default": [
         ""
@@ -30,10 +30,10 @@
     "on-click": "pavucontrol"
   },
   "network": {
-    "format-wifi": "  {essid}",
-    "format-ethernet": "  {ipaddr}",
-    "format-disconnected": "  offline",
-    "tooltip-format": "{ifname}  {ipaddr}"
+    "format-wifi": "  {signalStrength}%",
+    "format-ethernet": "󰈀  connected",
+    "format-disconnected": "󰖪  offline",
+    "tooltip-format": "{essid} ({signalStrength}%)\n{ifname}  {ipaddr}"
   },
   "cpu": {
     "format": "  {usage}%",
@@ -45,6 +45,7 @@
   },
   "battery": {
     "format": "{icon}  {capacity}%",
+    "format-charging": "󰂄  {capacity}%",
     "format-icons": [
       "",
       "",
@@ -74,8 +75,21 @@
     "tray"
   ],
   "hyprland/workspaces": {
-    "format": "{id}",
-    "on-click": "activate"
+    "format": "{icon}",
+    "format-icons": {
+      "1": "",
+      "2": "",
+      "3": "",
+      "4": "",
+      "5": "󰍹",
+      "default": ""
+    },
+    "persistent-workspaces": {
+      "*": 5
+    },
+    "on-click": "activate",
+    "on-scroll-up": "hyprctl dispatch workspace e+1",
+    "on-scroll-down": "hyprctl dispatch workspace e-1"
   },
   "hyprland/window": {
     "max-length": 40,

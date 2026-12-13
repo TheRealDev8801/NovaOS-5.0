@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Draw the NovaOS boot logo (logo.png) for a version.
-Usage: tools/make-boot-assets.py 5.0 build/overlay/common/usr/share/plymouth/themes/nova
+Usage: tools/make-boot-assets.py 5.1 build/overlay/common/usr/share/plymouth/themes/nova
 Needs Pillow (python-pillow). Uses Poppins if it is installed, DejaVu Sans Bold otherwise."""
 import glob, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-version = sys.argv[1] if len(sys.argv) > 1 else "5.0"
+version = sys.argv[1] if len(sys.argv) > 1 else "5.1"
 out_dir = sys.argv[2] if len(sys.argv) > 2 else "."
 CY, ICE = (0, 229, 255), (212, 246, 255)
 
